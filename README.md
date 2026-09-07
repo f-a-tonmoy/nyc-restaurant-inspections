@@ -1,12 +1,12 @@
 # The Quiet Math of NYC's Restaurant Inspections
 
-A data-backed case study of NYC's restaurant inspection program: what
+A data-backed investigation of NYC's restaurant inspection program: what
 **83,354 inspections of 27,350 active restaurants** reveal about pests,
 plumbing, geography, and what actually gets a kitchen shut down.
 
-> **Live article:** **<https://f-a-tonmoy.github.io/nyc-inspections-case-study/>**
+> **Live article:** **<https://f-a-tonmoy.github.io/nyc-restaurant-inspections/>**
 
-[![What actually shuts a kitchen down: pest violations barely move the odds of an on-the-spot closure, while sewage and plumbing failures multiply them up to 19 times the baseline](reports/hero-image.png)](https://f-a-tonmoy.github.io/nyc-inspections-case-study/)
+[![What actually shuts a kitchen down: pest violations barely move the odds of an on-the-spot closure, while sewage and plumbing failures multiply them up to 19 times the baseline](reports/hero-image.png)](https://f-a-tonmoy.github.io/nyc-restaurant-inspections/)
 
 Built as a reproducible Python pipeline that profiles, analyses, and renders
 a single self-contained HTML article with interactive Plotly charts, scroll-
@@ -97,7 +97,7 @@ src/
 notebooks/
   01_visual_overview.ipynb   initial visual profile (outputs baked in)
 reports/
-  article.html            THE CASE STUDY — open in any browser
+  article.html            THE ARTICLE    — open in any browser
   hero-image.png          hero / cover card (2400×1350)
   og-image.png            link-preview card (1200×630)
   og-image-square.png     link-preview card, square (1200×1200)

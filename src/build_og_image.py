@@ -107,7 +107,7 @@ def build_og_image():
 
     # Top eyebrow: red, bold, larger than original.
     eyebrow_font = load_font(26, bold=True)
-    eyebrow_text = "A DATA-BACKED CASE STUDY"
+    eyebrow_text = "A DATA-BACKED INVESTIGATION"
     draw.text((PAD_L, PAD_T), eyebrow_text, fill=ACCENT, font=eyebrow_font)
 
     # Main title — much larger serif, dark, 2 lines max.

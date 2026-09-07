@@ -1,5 +1,5 @@
 """
-Editorial hero / cover image for the NYC restaurant-inspection case study.
+Editorial hero / cover image for the NYC restaurant-inspections investigation.
 
 Left column carries the hook and the headline stats; the right side carries
 the article's signature finding: the "closure cliff". Pest violations barely

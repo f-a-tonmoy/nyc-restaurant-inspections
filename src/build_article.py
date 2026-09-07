@@ -1,5 +1,5 @@
 """
-Build the NYC restaurant-inspections case study.
+Build the NYC restaurant-inspections investigation.
 
 Writes the same HTML to reports/article.html and to index.html, which is
 the page GitHub Pages serves at the site root.
@@ -1902,17 +1902,17 @@ def render(stats: dict, charts: dict) -> str:
       <meta property="og:type" content="article">
       <meta property="og:title" content="The Quiet Math of NYC's Restaurant Inspections">
       <meta property="og:description" content="What 83,354 health inspections in 27,350 active NYC restaurants reveal about pests, plumbing, and what actually gets a kitchen shut down.">
-      <meta property="og:image" content="https://f-a-tonmoy.github.io/nyc-inspections-case-study/reports/hero-image.png">
+      <meta property="og:image" content="https://f-a-tonmoy.github.io/nyc-restaurant-inspections/reports/hero-image.png">
       <meta property="og:image:width" content="2400">
       <meta property="og:image:height" content="1350">
       <meta property="og:image:alt" content="What actually shuts a kitchen down: pest violations barely move the odds of an on-the-spot closure, while sewage and plumbing failures multiply them up to 19 times the baseline.">
-      <meta property="og:url" content="https://f-a-tonmoy.github.io/nyc-inspections-case-study/">
+      <meta property="og:url" content="https://f-a-tonmoy.github.io/nyc-restaurant-inspections/">
 
       <!-- Twitter / X large-image card -->
       <meta name="twitter:card" content="summary_large_image">
       <meta name="twitter:title" content="The Quiet Math of NYC's Restaurant Inspections">
       <meta name="twitter:description" content="What 83,354 health inspections reveal about pests, plumbing, and what actually gets a kitchen shut down.">
-      <meta name="twitter:image" content="https://f-a-tonmoy.github.io/nyc-inspections-case-study/reports/hero-image.png">
+      <meta name="twitter:image" content="https://f-a-tonmoy.github.io/nyc-restaurant-inspections/reports/hero-image.png">
 
       <!-- Inline SVG favicon: dark rounded square with white "FA" monogram.
            Embedded as a data URI so the HTML stays fully self-contained. -->
@@ -1940,7 +1940,7 @@ def render(stats: dict, charts: dict) -> str:
       <article class="container">
 
         <header>
-          <div class="eyebrow">A Data-Backed Case Study</div>
+          <div class="eyebrow">A Data-Backed Investigation</div>
           <h1>The Quiet Math of New York City's Restaurant Inspections</h1>
           <p class="deck">
             What <strong>{s['n_inspections']:,}</strong> health inspections in

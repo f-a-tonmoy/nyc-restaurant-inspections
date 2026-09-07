@@ -197,7 +197,7 @@ def build():
     title_font = load_font(108, bold=True)
     deck_font = load_font(36)
 
-    eyebrow_text = "A DATA-BACKED CASE STUDY"
+    eyebrow_text = "A DATA-BACKED INVESTIGATION"
     title_text = "The Quiet Math of NYC's Restaurant Inspections"
     deck_text = ("What ~83,000 health inspections reveal about pests, "
                  "plumbing, and what gets a kitchen shut down.")

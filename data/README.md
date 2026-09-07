@@ -62,7 +62,7 @@ This collapses the raw "one row per violation" file into the analysis-ready
 python src/build_article.py
 ```
 
-Writes `reports/article.html` — the case-study deliverable.
+Writes `reports/article.html` — the article deliverable.
 
 ## Why the dataset isn't in git
 
