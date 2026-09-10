@@ -109,7 +109,24 @@ def base_layout(title: str, height: int = 380) -> dict:
     )
 
 
+MAP_TRACE_TYPES = ("scattermap", "choroplethmap",
+                   "scattermapbox", "choroplethmapbox")
+
+
+def is_map(fig: go.Figure) -> bool:
+    return any(t.type in MAP_TRACE_TYPES for t in fig.data)
+
+
 def fig_div(fig: go.Figure, div_id: str) -> str:
+    if not is_map(fig):
+        # Plotly's default dragmode for cartesian axes is box-zoom, so ANY
+        # drag across a chart zooms it. On a touch screen that fires
+        # constantly when the reader is just trying to scroll past, and with
+        # the modebar hidden there's no visible way back. These are editorial
+        # charts — every one fits its own frame and has nothing to reveal on
+        # zoom — so drag is disabled outright and a swipe scrolls the page.
+        # Hover/tap tooltips are unaffected. Maps keep pan + pinch-zoom.
+        fig.update_layout(dragmode=False)
     return pio.to_html(
         fig, include_plotlyjs=False, full_html=False, div_id=div_id,
         config={"displayModeBar": False, "responsive": True},
@@ -1398,6 +1415,35 @@ figure { margin: 32px 0 18px; }
 figure .chart {
   background: white; border: 1px solid var(--rule); border-radius: 6px;
   padding: 6px 4px; box-shadow: 0 1px 3px rgba(0,0,0,.04);
+  position: relative;            /* anchors the map reset pill */
+}
+/* Reset affordance for the two maps. Maps keep pan + pinch-zoom, so a reader
+   can still end up somewhere they didn't mean to go — especially on a phone.
+   This appears only once the view has actually moved off its resting frame,
+   and disappears again the moment it's back. */
+.map-reset {
+  /* Bottom-left, lifted clear of the CARTO/OSM attribution strip. That strip
+     is a bottom-right control but runs nearly the full width and wraps to two
+     lines (~51px tall) at narrow widths, so 60px clears the worst case. The
+     top edge is unavailable: the chart title and legend live there. */
+  position: absolute; bottom: 60px; left: 16px; z-index: 5;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 12px; font-weight: 500; line-height: 1;
+  color: var(--ink); background: rgba(255,255,255,0.94);
+  border: 1px solid var(--rule); border-radius: 999px;
+  padding: 9px 14px; cursor: pointer;
+  box-shadow: 0 1px 5px rgba(0,0,0,.14);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.18s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.map-reset.visible { opacity: 1; pointer-events: auto; }
+.map-reset:hover { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 640px) {
+  /* Bigger tap target on touch, where a stray pinch is the common case. */
+  .map-reset { font-size: 13px; padding: 12px 16px; bottom: 58px; left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-reset { transition: none; }
 }
 figcaption {
   font-family: "Inter", system-ui, sans-serif;
@@ -2756,6 +2802,7 @@ def render(stats: dict, charts: dict) -> str:
             observer.observe(el);
           }});
           armMapZoom();
+          armMapReset();
           armSectionNav();
         }}
 
@@ -2814,18 +2861,21 @@ def render(stats: dict, charts: dict) -> str:
         // view via Plotly.relayout in a rAF loop. Same rootMargin idea,
         // slightly tighter so the long 2.4s zoom animation peaks while the
         // map is fully in frame.
+        // Shared by the intro zoom animation and the reset pill: `to*` is the
+        // resting frame each map settles into, which is therefore also "home".
+        const MAP_TARGETS = [
+          {{ id: 'chart-cliffmap',
+             fromZoom: 9.0,  toZoom: 10.4,
+             fromLat:  40.78, toLat:  40.732,
+             fromLon: -73.93, toLon: -73.95 }},
+          {{ id: 'chart-cuisine',
+             fromZoom: 9.4,  toZoom: 10.2,
+             fromLat:  40.74, toLat:  40.73,
+             fromLon: -73.90, toLon: -73.92 }},
+        ];
+
         function armMapZoom() {{
-          const targets = [
-            {{ id: 'chart-cliffmap',
-               fromZoom: 9.0,  toZoom: 10.4,
-               fromLat:  40.78, toLat:  40.732,
-               fromLon: -73.93, toLon: -73.95 }},
-            {{ id: 'chart-cuisine',
-               fromZoom: 9.4,  toZoom: 10.2,
-               fromLat:  40.74, toLat:  40.73,
-               fromLon: -73.90, toLon: -73.92 }},
-          ];
-          targets.forEach(cfg => {{
+          MAP_TARGETS.forEach(cfg => {{
             const mapDiv = document.getElementById(cfg.id);
             if (!mapDiv) return;
             let triggered = false;
@@ -2844,6 +2894,7 @@ def render(stats: dict, charts: dict) -> str:
         function runMapZoom(div, cfg) {{
           const duration = 2400;
           const t0 = performance.now();
+          div.__autoZoom = true;            // suppress the reset pill meanwhile
           function step(now) {{
             const t = Math.min(1, (now - t0) / duration);
             const e = 1 - Math.pow(1 - t, 3);   // cubic-out
@@ -2856,8 +2907,61 @@ def render(stats: dict, charts: dict) -> str:
               'map.center.lon': lon,
             }});
             if (t < 1) requestAnimationFrame(step);
+            else div.__autoZoom = false;
           }}
           requestAnimationFrame(step);
+        }}
+
+        // --- 2b) Map reset pill ---
+        // The maps stay pinch/scroll-zoomable and pannable, so a reader can
+        // still drift off-frame — the common case being a stray pinch on a
+        // phone. Rather than nag on every zoom, we show a reset control only
+        // while the view is actually away from home, and hide it again once
+        // it's back. Plotly's own double-tap resets to the map's ORIGINAL
+        // wide layout rather than the frame the intro animation settles on,
+        // so we intercept it and send it home instead.
+        function armMapReset() {{
+          MAP_TARGETS.forEach(cfg => {{
+            const div = document.getElementById(cfg.id);
+            if (!div || typeof div.on !== 'function') return;
+            const holder = div.closest('.chart');
+            if (!holder) return;
+
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'map-reset';
+            pill.textContent = 'Reset map';
+            pill.setAttribute('aria-label', 'Reset the map to its default view');
+            holder.appendChild(pill);
+
+            function atHome() {{
+              const m = div._fullLayout && div._fullLayout.map;
+              if (!m || !m.center) return true;
+              return Math.abs(m.zoom - cfg.toZoom) < 0.05
+                  && Math.abs(m.center.lat - cfg.toLat) < 0.002
+                  && Math.abs(m.center.lon - cfg.toLon) < 0.002;
+            }}
+
+            function goHome() {{
+              div.__autoZoom = true;
+              Plotly.relayout(div, {{
+                'map.zoom': cfg.toZoom,
+                'map.center.lat': cfg.toLat,
+                'map.center.lon': cfg.toLon,
+              }}).then(function() {{
+                div.__autoZoom = false;
+                pill.classList.remove('visible');
+              }});
+            }}
+
+            div.on('plotly_relayout', function() {{
+              if (div.__autoZoom) return;
+              pill.classList.toggle('visible', !atHome());
+            }});
+            // Fires before Plotly's own reset lands; queue ours after it.
+            div.on('plotly_doubleclick', function() {{ setTimeout(goHome, 0); }});
+            pill.addEventListener('click', goHome);
+          }});
         }}
 
         if (document.readyState === 'complete') arm();
