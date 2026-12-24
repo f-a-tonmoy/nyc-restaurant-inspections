@@ -52,6 +52,57 @@ RULE     = "#e5e5e5"
 # because the deep-dive validated them; if the data shifts we'll re-validate.
 CLIFF_CODES = ["04F", "05A", "05E", "05F", "28-06", "04M", "04K", "04L"]
 
+# One "how to read this" line per chart, rendered between the figure title and
+# the chart. Each states which direction is good, then any encoding that isn't
+# self-evident. Keyed to the `figs` dict below.
+#
+# The one to keep honest is `comeback`: every other score chart here runs
+# "higher = worse", but that axis plots points REMOVED on re-inspection, so it
+# runs the opposite way. Left implicit, half the readers invert the finding.
+CHART_CUES = {
+    "timeline":
+        "Higher means more inspections published that month — this is data "
+        "coverage, not restaurant quality. The shaded band right of the dashed "
+        "line is the window this article analyses.",
+    "hero":
+        "Further right is worse: the score is DOHMH's penalty-point metric. "
+        "Taller means more inspections at that score; the amber bar is the "
+        "12–13 pile-up, and the green, yellow and red bands are the A, B and "
+        "C grade zones.",
+    "vermin":
+        "Longer bar is worse — a larger share of that borough's inspections "
+        "found vermin. The dotted line is the city-wide average.",
+    "cliff":
+        "Longer bar is worse: when that code appears, that share of "
+        "inspections ends in an on-the-spot closure. The dotted line is the "
+        "1.74% baseline across all inspections.",
+    "cliffmap":
+        "Each dot is one inspection that contained a top-three sewage code. "
+        "Red means DOHMH closed the kitchen on the spot; grey means it "
+        "stayed open.",
+    "bunching":
+        "Further right is worse, and 13 is the last score that still earns an "
+        "A. Taller means more inspections landed exactly there — the red bar "
+        "is 14, one point into a B.",
+    "comeback":
+        "Further right is better here — the opposite of the score charts "
+        "above. The axis is points removed on re-inspection, so a bigger "
+        "positive number is a bigger improvement. The red bars left of the "
+        "zero line are restaurants that got worse.",
+    "cuisine":
+        "Each dot is one restaurant, coloured by cuisine; grey pizza is the "
+        "everywhere-reference. A tight colour cluster means that cuisine "
+        "concentrates in a few neighbourhoods.",
+    "seasonality":
+        "Higher is worse for both lines — a larger share of inspections cited "
+        "that code. The two run opposite ways on purpose: cold-food failures "
+        "climb through the shaded summer months while hot-food failures fall.",
+    "reinspect":
+        "Longer bar is worse: a larger share of that cuisine's restaurants "
+        "missed an A on the first visit and were called back. The dotted line "
+        "is the city-wide rate.",
+}
+
 
 # ---------------------------------------------------------------------------
 # Load
@@ -117,7 +168,16 @@ def is_map(fig: go.Figure) -> bool:
     return any(t.type in MAP_TRACE_TYPES for t in fig.data)
 
 
-def fig_div(fig: go.Figure, div_id: str) -> str:
+def fig_div(fig: go.Figure, div_id: str, cue: str = "") -> str:
+    """Render a figure as title + directional cue + chart.
+
+    The cue is a one-line "how to read this" that has to land BEFORE the
+    reader interprets the marks, which rules out the axis label and the
+    caption — both are met afterwards, if at all. Plotly draws its title
+    inside the plot image, so there is no slot between title and marks; we
+    therefore lift the title out into HTML and put the cue under it. HTML
+    also wraps at narrow widths, which an SVG title does not.
+    """
     if not is_map(fig):
         # Plotly's default dragmode for cartesian axes is box-zoom, so ANY
         # drag across a chart zooms it. On a touch screen that fires
@@ -127,7 +187,24 @@ def fig_div(fig: go.Figure, div_id: str) -> str:
         # zoom — so drag is disabled outright and a swipe scrolls the page.
         # Hover/tap tooltips are unaffected. Maps keep pan + pinch-zoom.
         fig.update_layout(dragmode=False)
-    return pio.to_html(
+
+    head = ""
+    title = fig.layout.title.text if fig.layout.title else None
+    if title:
+        fig.update_layout(title=None)
+        m = fig.layout.margin
+        # Reclaim the space the SVG title held, but keep headroom: vermin,
+        # cliff and reinspect anchor a reference-line label to paper y=1.0,
+        # just above the plot area. Reclaiming the full title height leaves
+        # those ~6px of clearance, which is one font-fallback away from
+        # clipping, so give some back.
+        fig.update_layout(margin=dict(l=m.l, r=m.r, b=m.b,
+                                      t=max((m.t or 54) - 20, 24)))
+        head += f'<p class="chart-title">{title}</p>'
+    if cue:
+        head += f'<p class="chart-cue">{cue}</p>'
+
+    return head + pio.to_html(
         fig, include_plotlyjs=False, full_html=False, div_id=div_id,
         config={"displayModeBar": False, "responsive": True},
     )
@@ -175,8 +252,14 @@ def chart_timeline(df_full: pd.DataFrame) -> go.Figure:
         height=290,
     ))
     fig.update_xaxes(showgrid=False, ticks="outside", tickcolor=RULE)
+    # 83 months in the pre-2022 tail sit at exactly zero. With the axis pinned
+    # to zero their line runs along the axis itself, straight through the "0"
+    # tick label. Drop the floor slightly below zero so the trace clears the
+    # label — the marks stay where the data puts them.
+    ymax = float(monthly.max())
     fig.update_yaxes(title="inspections per month",
-                     showgrid=True, gridcolor=RULE, rangemode="tozero")
+                     showgrid=True, gridcolor=RULE,
+                     range=[-ymax * 0.035, ymax * 1.06])
     return fig
 
 
@@ -1445,6 +1528,31 @@ figure .chart {
 @media (prefers-reduced-motion: reduce) {
   .map-reset { transition: none; }
 }
+/* Figure title, lifted out of the Plotly SVG so the cue can sit under it. */
+.chart-title {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 17px; font-weight: 700; line-height: 1.32;
+  color: var(--ink);
+  margin: 8px 12px 10px;
+}
+/* The directional cue. Deliberately NOT caption-styled: the caption is 13px,
+   grey and centred, and reads as an afterthought. This has to be read before
+   the marks are, so it takes body-scale type (Inter at 17px carries roughly
+   the x-height of the 18.5px serif body), full ink, and an accent rule. */
+.chart-cue {
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  font-size: 17px; font-weight: 450; line-height: 1.45;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  padding: 10px 14px;
+  margin: 0 12px 14px;
+}
+@media (max-width: 640px) {
+  .chart-title { font-size: 16px; margin: 6px 8px 8px; }
+  .chart-cue   { font-size: 16px; padding: 10px 12px; margin: 0 8px 12px; }
+}
 figcaption {
   font-family: "Inter", system-ui, sans-serif;
   font-size: 13px; color: var(--ink-dim);
@@ -2692,6 +2800,7 @@ def render(stats: dict, charts: dict) -> str:
               for more on the OSM project.
             </li>
           </ol>
+          <p><strong>Code:</strong> <a href="https://github.com/f-a-tonmoy/nyc-restaurant-inspections" target="_blank" rel="noopener">github.com/f-a-tonmoy/nyc-restaurant-inspections</a></p>
         </footer>
       <button class="back-to-top" aria-label="Back to top" onclick="window.scrollTo({{top:0,behavior:'smooth'}})">↑</button>
 
@@ -3261,7 +3370,10 @@ def main():
         "reinspect":   chart_reinspection_by_cuisine(reinspect_by_cuisine,
                                                      reinspect_overall_pct),
     }
-    charts = {k: fig_div(v, f"chart-{k}") for k, v in figs.items()}
+    missing = set(figs) - set(CHART_CUES)
+    if missing:
+        raise SystemExit(f"No directional cue defined for: {sorted(missing)}")
+    charts = {k: fig_div(v, f"chart-{k}", CHART_CUES[k]) for k, v in figs.items()}
 
     html = render(stats, charts)
     ARTICLE.write_text(html, encoding="utf-8")
